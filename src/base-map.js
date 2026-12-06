@@ -1,10 +1,18 @@
 export const MAP_WIDTH = 480;
 export const MAP_HEIGHT = 288;
-export const PLAYER_START = { x: 246, y: 208 };
+export const PLAYER_START = { x: 276, y: 204 };
 
 const office = { x: 281, y: 36, width: 146, height: 66 };
-const bus = { x: 299, y: 189, width: 111, height: 27 };
-const van = { x: 389, y: 238, width: 42, height: 20 };
+export const VEHICLES = {
+  bus: { x: 299, y: 189, width: 111, height: 27 },
+  van: { x: 389, y: 238, width: 42, height: 20 },
+};
+
+export const FAN_ZONES = [
+  { x: 198, y: 181, width: 37, height: 74 },
+  { x: 365, y: 123, width: 86, height: 36 },
+  { x: 280, y: 227, width: 95, height: 27 },
+];
 const fences = [
   { x: 12, y: 12, width: 456, height: 5 },
   { x: 12, y: 17, width: 5, height: 253 },
@@ -15,6 +23,7 @@ const fences = [
 ];
 
 export function createBaseMap(scene) {
+  const { bus, van } = VEHICLES;
   const graphics = scene.add.graphics();
   const rect = (color, x, y, width, height) => graphics.fillStyle(color).fillRect(x, y, width, height);
   const box = (color, { x, y, width, height }) => rect(color, x, y, width, height);

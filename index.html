@@ -9,20 +9,25 @@
 <body>
   <main class="shell">
     <header class="masthead">
-      <p class="edition"><span></span> 场地原型 <b>V0.1</b></p>
-      <h1>ESCAPE FROM<br><strong>CARRINGTON<span>.</span></strong></h1>
-      <p class="intro">球队大巴走不了。先摸清训练基地的两处出口。</p>
+      <p class="edition"><span></span> 球员模式 <b>V0.2</b></p>
+      <h1>ESCAPE FROM <strong>CARRINGTON<span>.</span></strong></h1>
+      <p class="intro">球队大巴走不了。90 秒内，给自己找辆能走的车。</p>
     </header>
 
     <div class="layout">
       <section class="panel" aria-labelledby="map-title">
         <div class="panel-head"><h2 id="map-title">基地地图</h2><span>TRAINING GROUNDS</span></div>
+        <div class="hud" aria-label="任务状态">
+          <div><span>剩余时间</span><strong id="timer">01:30</strong></div>
+          <div class="hud-task"><span>当前任务</span><strong id="task" aria-live="polite">检查球队大巴</strong></div>
+          <div><label for="stamina">体力 <b id="stamina-value">100%</b></label><meter id="stamina" min="0" max="100" value="100"></meter></div>
+          <div><span>球迷人数</span><strong id="fans"></strong></div>
+        </div>
         <div id="game" role="region" aria-label="俯视角训练基地，可用键盘或方向按钮移动球员"></div>
         <div class="legend" aria-label="地图图例">
           <span><i class="red"></i> 球员</span>
-          <span><i class="green"></i> 训练场</span>
-          <span><i class="cream"></i> 办公楼</span>
-          <span><i class="gold"></i> 侧门 / 正门</span>
+          <span><i class="blue"></i> 球迷</span>
+          <span><i class="gold"></i> 占领区 <b id="occupied"></b></span>
         </div>
       </section>
 
@@ -38,11 +43,22 @@
             <button type="button" data-direction="down" aria-label="向下">↓</button>
             <button type="button" data-direction="right" aria-label="向右">→</button>
           </div>
-          <button type="button" id="reset" disabled>↺　回到起点</button>
+          <div class="control-row"><span>车辆交互</span><kbd>E</kbd></div>
+          <div class="action-row">
+            <button type="button" data-direction="sprint">加速</button>
+            <button type="button" id="interact" disabled>交互</button>
+          </div>
+          <p id="hint" class="hint" role="status">靠近大巴后按 E 或点「交互」。首次操作后开始计时。</p>
+          <button type="button" id="reset" disabled>↺　重新开始</button>
         </div>
       </aside>
     </div>
-    <footer>ESCAPE FROM CARRINGTON <span>虚构剧情 · V0.1</span></footer>
+    <footer>ESCAPE FROM CARRINGTON <span>虚构剧情 · V0.2</span></footer>
+    <dialog id="result" aria-labelledby="result-title" aria-describedby="result-detail">
+      <h2 id="result-title"></h2>
+      <p id="result-detail"></p>
+      <button type="button" id="replay">再玩一次</button>
+    </dialog>
   </main>
   <script type="module" src="/src/main.js"></script>
 </body>
