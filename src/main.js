@@ -1,0 +1,20 @@
+import Phaser from 'phaser';
+import { BaseScene } from './base-scene.js';
+import { MAP_WIDTH, MAP_HEIGHT } from './base-map.js';
+import { createTouchControls } from './controls.js';
+import './style.css';
+
+const resetButton = document.querySelector('#reset');
+const touch = createTouchControls(document.querySelector('.dpad'));
+const scene = new BaseScene(touch, resetButton);
+
+new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game',
+  width: MAP_WIDTH,
+  height: MAP_HEIGHT,
+  pixelArt: true,
+  physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 0 } } },
+  scene,
+});
+resetButton.addEventListener('click', () => scene.resetPlayer());
