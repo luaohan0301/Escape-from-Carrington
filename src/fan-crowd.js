@@ -73,14 +73,14 @@ export class FanCrowd {
     this.#refreshOccupation();
   }
 
-  update(time, mood) {
+  update(time, mood, canChallenge = true) {
     const outcome = this.challenge && time >= this.challenge.deadline
       ? this.#completeChallenge(false, time) : null;
 
     this.alertCount = 0;
     for (const { fans } of this.zones) {
       for (const fan of fans) {
-        this.#updateFan(fan, time, mood);
+        this.#updateFan(fan, time, mood, canChallenge);
         if (fan.state === ALERT) this.alertCount++;
         fan.badge.setPosition(fan.sprite.x, fan.sprite.y - 9);
         fan.sign?.setPosition(fan.sprite.x, fan.sprite.y + 8).setVisible(fan.state === PATROL);
@@ -111,11 +111,11 @@ export class FanCrowd {
     }
   }
 
-  #updateFan(fan, time, mood) {
+  #updateFan(fan, time, mood, canChallenge) {
     const { sprite, zone } = fan;
     switch (fan.state) {
       case PATROL:
-        if (!this.challenge && time >= this.nextChallengeAt && this.#canSee(sprite, rules.alertRange)) {
+        if (canChallenge && !this.challenge && time >= this.nextChallengeAt && this.#canSee(sprite, rules.alertRange)) {
           this.#setState(fan, ALERT);
           fan.alertReady = time + this.difficulty.alertMs;
           fan.alertEnds = fan.alertReady + rules.alertTimeoutMs;
@@ -132,7 +132,7 @@ export class FanCrowd {
         break;
 
       case ALERT:
-        if (this.challenge || time < this.nextChallengeAt || time >= fan.alertEnds ||
+        if (!canChallenge || this.challenge || time < this.nextChallengeAt || time >= fan.alertEnds ||
             !this.#canSee(sprite, rules.releaseRange)) {
           this.#returnToPatrol(fan, time);
         } else if (time >= fan.alertReady && this.#canSee(sprite, rules.challengeRange)) {

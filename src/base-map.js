@@ -24,6 +24,8 @@ const fences = [
   { x: 244, y: 270, width: 224, height: 5 },
 ];
 
+export const BASE_SOLIDS = [office, VEHICLES.bus, VEHICLES.van, ...fences];
+
 export function createBaseMap(scene) {
   const { bus, van } = VEHICLES;
   const graphics = scene.add.graphics();
@@ -112,7 +114,7 @@ export function createBaseMap(scene) {
   label(155, 252, 'MAIN v', '#f5c16c');
 
   const obstacles = scene.physics.add.staticGroup();
-  for (const { x, y, width, height } of [office, bus, van, ...fences]) {
+  for (const { x, y, width, height } of BASE_SOLIDS) {
     const zone = scene.add.zone(x + width / 2, y + height / 2, width, height);
     obstacles.add(zone);
   }

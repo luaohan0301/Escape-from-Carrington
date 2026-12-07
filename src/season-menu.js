@@ -6,7 +6,7 @@ import { fictionalStandings } from './standings.js';
 const FORM_LABEL = { W: '胜', D: '平', L: '负' };
 
 function seasonSummary(preset, united) {
-  return `曼联第 ${united.rank} 名 · 不满 ${preset.mood}/100 · ${preset.durationSeconds} 秒 · ${preset.fansPerZone * FAN_ZONES.length} 名球迷`;
+  return `曼联第 ${united.rank} 名 · 不满 ${preset.mood}/100 · ${preset.durationSeconds} 秒步行 / ${preset.driveSeconds} 秒驾驶 · ${preset.fansPerZone * FAN_ZONES.length} 名球迷`;
 }
 
 export function createSeasonMenu(document, standings = fictionalStandings) {

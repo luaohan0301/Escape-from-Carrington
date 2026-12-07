@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import { createBaseMap, MAP_WIDTH, MAP_HEIGHT, PLAYER_START, VEHICLES } from './base-map.js';
 import { createPlayerControls } from './controls.js';
-import { createEscapeObjective } from './escape-objective.js';
+import { createEscapeObjective, createVanLock } from './escape-objective.js';
 import { FanCrowd } from './fan-crowd.js';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, GAME_RULES } from './game-config.js';
 import { TASK_HINTS } from './red-devils.js';
-import { FACTIONS, animateActor, configureActor, createActorTextures, resetActor } from './pixel-actors.js';
+import { animateActor, configureActor, createActorTextures, resetActor } from './pixel-actors.js';
+import { TeamSquad } from './team-squad.js';
+import { scoreEscape } from './scoring.js';
 
 const rules = GAME_RULES.player;
 
@@ -27,6 +29,7 @@ export class BaseScene extends Phaser.Scene {
       togglePause: () => this.togglePause(),
     });
     this.crowd = new FanCrowd(this, this.player, obstacles);
+    this.team = new TeamSquad(this, obstacles);
     this.objective = createEscapeObjective(rules.interactionRange);
     this.vehicleMarker = this.add.graphics();
     this.activeRun = false;
@@ -42,19 +45,24 @@ export class BaseScene extends Phaser.Scene {
 
   leaveRun() {
     this.activeRun = false;
-    this.controls.clear();
-    this.player.setVelocity(0);
-    this.physics.pause();
-    this.freezeActors(true);
+    this.stopDriving();
+    this.freezeBase();
+  }
+
+  stopDriving() {
+    if (this.scene.isActive('drive')) this.scene.stop('drive');
+    this.scene.setVisible(true);
   }
 
   resetRun(difficultyKey = this.difficultyKey ?? DEFAULT_DIFFICULTY) {
+    this.stopDriving();
     this.difficultyKey = difficultyKey;
     this.difficulty = DIFFICULTIES[difficultyKey];
     this.controls.clear();
-    const look = Phaser.Math.Between(0, FACTIONS.player.looks.length - 1);
-    resetActor(this.player, 'player', PLAYER_START.x, PLAYER_START.y, look);
+    this.player.enableBody().setActive(true).setVisible(true);
+    resetActor(this.player, 'player', PLAYER_START.x, PLAYER_START.y);
     this.crowd.reset(this.difficulty);
+    this.team.reset(this.difficulty);
     this.objective.reset();
     this.physics.resume();
 
@@ -66,6 +74,10 @@ export class BaseScene extends Phaser.Scene {
     this.stamina = rules.staminaMax;
     this.exhausted = false;
     this.mood = this.difficulty.mood;
+    this.lock = null;
+    this.lockOpen = false;
+    this.challengeAttempts = 0;
+    this.challengeWins = 0;
     this.markTarget();
     this.ui.reset(this.difficultyKey, this.crowd.count, rules.staminaMax);
     this.updateHUD();
@@ -73,25 +85,44 @@ export class BaseScene extends Phaser.Scene {
 
   togglePause() {
     if (!this.activeRun || this.ended) return;
+    if (this.objective.stage === 'drive') {
+      if (this.scene.isActive('drive')) this.scene.get('drive').togglePause();
+      return;
+    }
+
     this.paused = !this.paused;
-    this.controls.clear();
-    this.player.setVelocity(0);
-    if (this.paused) this.physics.pause();
-    else this.physics.resume();
-    this.freezeActors(this.paused);
+    if (this.paused) this.freezeBase();
+    else {
+      this.controls.clear();
+      this.physics.resume();
+      this.player.anims.resume();
+      this.crowd.freeze(false);
+      this.team.freeze(false);
+    }
     this.ui.setPaused(this.paused);
   }
 
-  freezeActors(frozen) {
-    if (frozen) this.player.anims.pause();
-    else this.player.anims.resume();
-    this.crowd.freeze(frozen);
+  freezeBase() {
+    this.controls.clear();
+    this.player.setVelocity(0);
+    this.physics.pause();
+    this.player.anims.pause();
+    this.crowd.freeze(true);
+    this.team.freeze(true);
   }
 
   markTarget() {
-    const { x, y, width, height } = VEHICLES[this.objective.stage];
-    this.vehicleMarker.clear().lineStyle(1, 0xffd789, 1)
-      .strokeRect(x - 2, y - 2, width + 4, height + 4);
+    this.vehicleMarker.clear();
+    const stage = this.objective.stage;
+    if (stage === 'gather') return;
+    const { x, y, width, height } = stage === 'bus' ? VEHICLES.bus : VEHICLES.van;
+    this.vehicleMarker.lineStyle(1, 0xffd789, 1).strokeRect(x - 2, y - 2, width + 4, height + 4);
+  }
+
+  showStage() {
+    this.markTarget();
+    const stage = this.objective.stage;
+    this.ui.showTask(stage, TASK_HINTS[stage]);
   }
 
   updateHUD() {
@@ -102,7 +133,8 @@ export class BaseScene extends Phaser.Scene {
       occupiedCount: this.crowd.occupiedCount,
       zoneCount: this.crowd.zones.length,
       alertCount: this.crowd.alertCount,
-      challenge: this.ended ? null : this.crowd.challengeStatus(this.elapsedMs),
+      team: this.team.stats,
+      challenge: this.ended ? null : this.lockOpen ? this.lock.status(this.elapsedMs) : this.crowd.challengeStatus(this.elapsedMs),
     });
   }
 
@@ -131,47 +163,112 @@ export class BaseScene extends Phaser.Scene {
     if (this.stamina >= rules.sprintResumeStamina) this.exhausted = false;
   }
 
-  settleChallenge(outcome) {
+  recordChallenge(passed) {
+    this.challengeAttempts++;
+    if (passed) this.challengeWins++;
+  }
+
+  settleFanChallenge(outcome) {
     const passed = outcome === 'passed';
+    this.recordChallenge(passed);
     const challenge = GAME_RULES.challenge;
     this.adjustStamina(passed ? challenge.staminaReward : -challenge.staminaPenalty);
     this.adjustMood(passed ? challenge.moodOnWin : challenge.moodOnMiss);
-    this.ui.setHint(passed ? '挑战成功，恢复体力。继续撤离！' : '错过挑战，损失少量体力。继续撤离！');
+    this.ui.setHint(passed ? '挑战成功，恢复体力。' : '错过球迷挑战，损失少量体力。');
+    this.updateHUD();
+  }
+
+  answerLock() {
+    const { success, done } = this.lock.answer(this.elapsedMs);
+    this.recordChallenge(success);
+    if (done) {
+      this.lockOpen = false;
+      this.objective.unlock();
+      this.showStage();
+    } else if (!success) {
+      this.lockOpen = false;
+      this.ui.setHint('解锁错过判定区，已命中的进度保留。按 E 或点「交互」继续。');
+    }
     this.updateHUD();
   }
 
   interact() {
-    if (!this.activeRun || this.paused || this.ended) return;
+    if (!this.activeRun || this.paused || this.ended || this.objective.stage === 'drive') return;
     this.startRun();
+    if (this.lockOpen) {
+      this.answerLock();
+      return;
+    }
     if (this.crowd.challenge) {
-      this.settleChallenge(this.crowd.answerChallenge(this.elapsedMs));
+      this.settleFanChallenge(this.crowd.answerChallenge(this.elapsedMs));
       return;
     }
 
-    const result = this.objective.interact(this.player);
-    if (result === 'out-of-range') {
-      this.ui.setHint(this.objective.stage === 'bus' ? TASK_HINTS.busFar : TASK_HINTS.vanFar);
-    } else if (result === 'advanced') {
-      this.markTarget();
-      this.ui.showTask('van', TASK_HINTS.van);
-    } else {
-      this.finish(result);
+    switch (this.objective.interact(this.player)) {
+      case 'bus-far':
+        this.ui.setHint(TASK_HINTS.busFar);
+        break;
+      case 'van-far':
+        this.ui.setHint(TASK_HINTS.vanFar);
+        break;
+      case 'gather':
+        this.showStage();
+        break;
+      case 'call': {
+        const called = this.team.callNearest(this.player);
+        const { calls, required } = this.team.stats;
+        this.ui.setHint(calls >= required ? '全队已收到通知，等待队友走到小货车旁集合。'
+          : called ? `已召集 ${calls}/${required}，继续找地图上带号码的队友。`
+            : '走到等待中的队友旁按 E 或点「交互」。');
+        break;
+      }
+      case 'unlock':
+        if (this.lock) this.lock.restart(this.elapsedMs);
+        else this.lock = createVanLock(this.difficulty, this.elapsedMs);
+        this.lockOpen = true;
+        break;
+      case 'board':
+        this.team.board();
+        this.player.disableBody(true, true);
+        this.showStage();
+        break;
+      case 'wait':
+        this.ui.setHint(TASK_HINTS.boarding);
+        break;
+      case 'drive':
+        this.launchDrive();
+        return;
     }
+    this.updateHUD();
   }
 
-  finish(outcome) {
+  launchDrive() {
+    this.freezeBase();
+    this.scene.setVisible(false);
+    this.scene.launch('drive', {
+      key: this.difficultyKey, difficulty: this.difficulty,
+      complete: result => this.finish(result),
+    });
+  }
+
+  finish({ won, reason, driveMs = 0, durability = 0, driveRemainingMs = 0 }) {
+    if (!this.activeRun || this.ended) return;
     this.ended = true;
-    this.player.setVelocity(0);
-    this.physics.pause();
-    this.freezeActors(true);
-    this.controls.clear();
-    this.vehicleMarker.clear();
-    this.updateHUD();
-    this.ui.finish(outcome, this.difficulty.durationSeconds, this.difficultyKey);
+    const { gathered, aboard, total } = this.team.stats;
+    const result = scoreEscape({
+      won, reason, walkMs: this.elapsedMs, driveMs, driveRemainingMs, durability,
+      gathered, aboard, teamTotal: total, challengeAttempts: this.challengeAttempts, challengeWins: this.challengeWins,
+    }, this.difficulty);
+    if (this.objective.stage !== 'drive') {
+      this.freezeBase();
+      this.vehicleMarker.clear();
+      this.updateHUD();
+    }
+    this.ui.finish(result, this.difficultyKey);
   }
 
   update(_, delta) {
-    if (!this.activeRun || this.paused || this.ended) return;
+    if (!this.activeRun || this.paused || this.ended || this.objective.stage === 'drive') return;
 
     const direction = this.controls.read();
     if (direction.lengthSq() > 0) this.startRun();
@@ -179,19 +276,25 @@ export class BaseScene extends Phaser.Scene {
 
     this.elapsedMs += delta;
     this.remainingMs = Math.max(0, this.remainingMs - delta);
-    const outcome = this.objective.outcome(this.remainingMs);
-    if (outcome) {
-      this.finish(outcome);
+    if (!this.remainingMs) {
+      this.finish({ won: false, reason: '步行阶段时间耗尽。' });
       return;
     }
 
-    if (this.elapsedMs >= this.nextEventAt) {
-      this.applyEvent([...GAME_RULES.events.mood, GAME_RULES.events.supplies]);
-    }
-    const challengeOutcome = this.crowd.update(this.elapsedMs, this.mood);
-    if (challengeOutcome) this.settleChallenge(challengeOutcome);
+    if (this.elapsedMs >= this.nextEventAt) this.applyEvent([...GAME_RULES.events.mood, GAME_RULES.events.supplies]);
+    if (this.lockOpen && this.lock.expired(this.elapsedMs)) this.answerLock();
+    let stage = this.objective.stage;
+    const canChallenge = !this.lockOpen && stage !== 'boarding' && stage !== 'depart';
+    const challengeOutcome = this.crowd.update(this.elapsedMs, this.mood, canChallenge);
+    if (challengeOutcome) this.settleFanChallenge(challengeOutcome);
 
-    const moving = !this.crowd.challenge && direction.lengthSq() > 0;
+    this.team.update(stage === 'gather');
+    this.objective.syncTeam(this.team.stats);
+    if (stage !== this.objective.stage) {
+      stage = this.objective.stage;
+      this.showStage();
+    }
+    const moving = this.player.active && !this.crowd.challenge && !this.lockOpen && direction.lengthSq() > 0;
     const sprinting = moving && this.controls.sprintHeld() && !this.exhausted;
     if (moving) {
       const rate = sprinting ? -rules.staminaDrainPerSecond : rules.staminaRecoveryPerSecond;

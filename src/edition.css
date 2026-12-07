@@ -214,3 +214,26 @@
   .standings td, .standings th { padding-inline: 2px; }
   .form span { width: 13px; height: 17px; font-size: .64rem; }
 }
+
+.escape-record { margin-top: 12px; padding: 10px 14px; }
+.escape-record summary { cursor: pointer; font-weight: 750; }
+#profile-overview { color: #e7c59c; font-size: .8rem; margin-left: 8px; }
+#achievements, #team-roster { list-style: none; padding: 0; }
+#achievements { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 10px 0 0; }
+#achievements li { display: grid; border: 1px solid var(--line); gap: 3px; padding: 7px; font-size: .76rem; color: var(--muted); }
+#achievements li.unlocked { color: #ffdb91; border-color: #8a6947; }
+#team-status { margin-top: 10px; border-top: 1px solid var(--line); min-width: 0; }
+#team-progress { margin: 6px 0; font-size: .76rem; color: #f5c16c; }
+#team-roster { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
+#team-roster li { padding: 2px 4px; font: .72rem ui-monospace, monospace; color: var(--muted); background: #2b242a; }
+#team-roster li[data-status="aboard"], #team-roster li[data-status="gathered"] { color: #bfe1a3; }
+.driving .action-row { grid-template-columns: 1fr; }
+.score-summary { display: flex; gap: 10px; align-items: baseline; color: #86283a; font-weight: bold; }
+#result-grade { font: 900 2.5rem Impact, sans-serif; }
+.score-breakdown { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; margin: 4px 0 10px; font-size: .83rem; }
+.score-breakdown dd { margin: 0; font-weight: 800; }
+
+@media (max-width: 690px) {
+  #team-status { grid-column: 1 / -1; }
+  #achievements { grid-template-columns: 1fr; }
+}

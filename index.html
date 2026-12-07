@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#151517">
   <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAJklEQVR4nGOQlVUgCTHQUcNbR288iHoaSHbSiNRAy3ggOWnQSgMA5LGUTePZJvEAAAAASUVORK5CYII=">
-  <title>Escape from Carrington — Red Devils Edition</title>
+  <title>Escape from Carrington — The Great Escape</title>
 </head>
 <body>
   <main class="shell">
     <header class="masthead">
-      <p class="edition"><span></span> RED DEVILS EDITION <b data-version></b></p>
+      <p class="edition"><span></span> THE GREAT ESCAPE <b data-version></b></p>
       <h1>ESCAPE FROM <strong>CARRINGTON<span>.</span></strong></h1>
     </header>
 
@@ -63,6 +63,10 @@
           <div class="standings-key"><span><b>↓</b> 降级区</span><span>近 5 场从左至右由旧到新</span></div>
         </section>
       </div>
+      <details class="panel escape-record">
+        <summary>生涯纪录 <span id="profile-overview"></span></summary>
+        <ul id="achievements"></ul>
+      </details>
     </section>
 
     <dialog id="brief" class="newspaper" aria-labelledby="brief-title" aria-describedby="brief-detail">
@@ -88,16 +92,16 @@
             </div>
           </div>
           <div class="hud" aria-label="任务状态">
-            <div><span>剩余时间</span><strong id="timer">01:30</strong></div>
+            <div><span id="clock-label">步行时间</span><strong id="timer">01:30</strong></div>
             <div class="hud-task"><span>当前任务</span><strong id="task" aria-live="polite">检查球队大巴</strong></div>
-            <div><label for="stamina">体力 <b id="stamina-value">100%</b></label><meter id="stamina" min="0" max="100" value="100"></meter></div>
-            <div><span>球迷人数</span><strong id="fans"></strong></div>
-            <div><span>球迷不满</span><strong id="mood"></strong></div>
+            <div><label for="stamina"><span id="resource-label">体力</span> <b id="stamina-value">100%</b></label><meter id="stamina" min="0" max="100" value="100"></meter></div>
+            <div><span id="count-label">球迷人数</span><strong id="fans"></strong></div>
+            <div><span id="mood-label">球迷不满</span><strong id="mood"></strong></div>
           </div>
           <div class="field-status">
             <p id="field-message" aria-live="polite"></p>
             <div id="challenge" hidden>
-              <div class="challenge-label"><strong>时机挑战</strong> 游标进入金色区时按 E 或点「挑战」<span id="challenge-time"></span></div>
+              <div class="challenge-label"><strong id="challenge-title">时机挑战</strong> 游标进入金色区时按 E 或点「挑战」<span id="challenge-time"></span></div>
               <div id="challenge-track" class="challenge-track" aria-hidden="true"><i></i><b></b></div>
             </div>
           </div>
@@ -105,7 +109,7 @@
             <div id="game" tabindex="-1" role="region" aria-label="俯视角训练基地，可用键盘或方向按钮移动球员"></div>
             <div id="paused-overlay" hidden>游戏已暂停</div>
           </div>
-          <div class="legend" aria-label="地图图例">
+          <div class="legend" id="base-legend" aria-label="地图图例">
             <span><i class="red"></i> 球员</span>
             <span><i class="supporters"></i> 球迷</span>
             <span><i class="gold"></i> 占领区 <b id="occupied"></b></span>
@@ -113,24 +117,31 @@
             <span><b class="challenge-key">◆</b> 挑战</span>
             <span><b class="return-key">↩</b> 返回</span>
           </div>
+          <div class="legend" id="drive-legend" hidden>
+            <span><i class="gold"></i> 下一检查点或终点</span><span>✓ 绿色区已通过</span>
+          </div>
         </section>
 
         <aside class="panel instructions" aria-labelledby="controls-title">
           <div class="panel-head"><h2 id="controls-title">操作</h2><span id="match-season"></span></div>
           <div class="instructions-body">
-            <div class="control-row"><span>移动</span><div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div></div>
+            <div class="control-row"><span id="movement-label">移动</span><div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div></div>
             <div class="control-row"><span>也可使用</span><div><kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></div></div>
-            <div class="control-row"><span>加速</span><kbd>SHIFT</kbd></div>
+            <div class="control-row"><span id="sprint-label">加速</span><kbd id="sprint-key">SHIFT</kbd></div>
             <div class="dpad" aria-label="虚拟方向键">
               <button type="button" data-direction="up" aria-label="向上">↑</button>
               <button type="button" data-direction="left" aria-label="向左">←</button>
               <button type="button" data-direction="down" aria-label="向下">↓</button>
               <button type="button" data-direction="right" aria-label="向右">→</button>
             </div>
-            <div class="control-row"><span>交互 / 挑战</span><kbd>E</kbd></div>
+            <div class="control-row" id="interact-keys"><span>交互 / 挑战</span><kbd>E</kbd></div>
             <div class="action-row">
-              <button type="button" data-direction="sprint">加速</button>
+              <button type="button" id="sprint-action" data-direction="sprint">加速</button>
               <button type="button" id="interact" disabled>交互</button>
+            </div>
+            <div id="team-status">
+              <p id="team-progress"></p>
+              <ul id="team-roster" aria-label="球队状态"></ul>
             </div>
             <p id="hint" class="hint" role="status"></p>
             <button type="button" id="reset" disabled>↺　重新开始</button>
@@ -142,6 +153,9 @@
         <h2 id="result-title"></h2>
         <p id="result-meta" class="paper-meta"></p>
         <p id="result-detail"></p>
+        <div class="score-summary"><strong id="result-grade"></strong><span id="result-score"></span></div>
+        <dl id="result-breakdown" class="score-breakdown"></dl>
+        <p id="result-achievements" class="paper-meta" hidden></p>
         <div class="paper-actions">
           <button type="button" id="result-menu">主菜单</button>
           <button type="button" id="replay">再玩一次</button>

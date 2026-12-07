@@ -40,9 +40,11 @@ export function createTouchControls(root) {
   return { isHeld, clear };
 }
 
-export function createPlayerControls(scene, touch, actions) {
+export function createPlayerControls(scene, touch, actions, { driving = false } = {}) {
   const keyboard = scene.input.keyboard;
   const keys = keyboard.addKeys('W,A,S,D,LEFT,RIGHT,UP,DOWN,SHIFT');
+  const space = driving ? keyboard.addKey('SPACE') : null;
+  if (driving) scene.events.once('shutdown', () => keyboard.removeCapture('SPACE'));
 
   // Use DOM events for one-shot commands so each physical press is handled once.
   function handleCommand(event) {
@@ -52,8 +54,10 @@ export function createPlayerControls(scene, touch, actions) {
     if (key === 'e') actions.interact();
     if (key === 'p') actions.togglePause();
   }
-  window.addEventListener('keydown', handleCommand);
-  scene.events.once('shutdown', () => window.removeEventListener('keydown', handleCommand));
+  if (!driving) {
+    window.addEventListener('keydown', handleCommand);
+    scene.events.once('shutdown', () => window.removeEventListener('keydown', handleCommand));
+  }
 
   const direction = new Phaser.Math.Vector2();
   return {
@@ -67,6 +71,9 @@ export function createPlayerControls(scene, touch, actions) {
     },
     sprintHeld() {
       return keys.SHIFT.isDown || touch.isHeld('sprint');
+    },
+    brakeHeld() {
+      return space?.isDown || keys.SHIFT.isDown || touch.isHeld('sprint');
     },
     clear() {
       touch.clear();

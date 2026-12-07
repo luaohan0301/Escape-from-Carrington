@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BaseScene } from './base-scene.js';
+import { DriveScene } from './drive-scene.js';
 import { MAP_WIDTH, MAP_HEIGHT } from './base-map.js';
 import { createTouchControls } from './controls.js';
 import { createGameUI } from './game-ui.js';
@@ -18,5 +19,5 @@ new Phaser.Game({
   height: MAP_HEIGHT,
   pixelArt: true,
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: 0 } } },
-  scene,
+  scene: [scene, new DriveScene(touch, ui)],
 });

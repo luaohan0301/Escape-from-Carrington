@@ -2,9 +2,11 @@ export const FACTIONS = {
   player: {
     body: { width: 10, height: 10, offsetX: 3, offsetY: 5 },
     looks: [
-      { skin: 0xe1b48d, hair: 0x5f3d37, number: ['111', '001', '010', '010', '010'] },
-      { skin: 0xa66d50, hair: 0x2c2229, number: ['111', '101', '111', '001', '111'] },
-      { skin: 0xb78260, hair: 0x342b28, number: ['111', '101', '111', '101', '111'] },
+      { skin: 0xe1b48d, hair: 0x5f3d37, style: 'part', captain: true, number: ['111', '001', '010', '010', '010'] },
+      { skin: 0xa66d50, hair: 0x2c2229, style: 'crop', number: ['111', '101', '111', '001', '111'] },
+      { skin: 0xb78260, hair: 0x342b28, style: 'curl', number: ['111', '101', '111', '101', '111'] },
+      { skin: 0xedbc95, hair: 0xc19a53, style: 'part', number: ['101', '101', '111', '001', '001'] },
+      { skin: 0x815345, hair: 0x302127, style: 'curl', number: ['111', '100', '111', '101', '111'] },
     ],
   },
   fan: {
@@ -45,11 +47,13 @@ export function createActorTextures(scene, faction) {
   art.destroy();
 }
 
-function drawPlayer(art, { skin, hair, number }, left, right) {
+function drawPlayer(art, { skin, hair, style, captain, number }, left, right) {
   art.fillStyle(skin).fillRect(5, 2, 6, 4);
-  art.fillStyle(hair).fillRect(5, 1, 6, 2).fillRect(5, 3, 1, 1);
+  art.fillStyle(hair).fillRect(5, style === 'crop' ? 2 : 1, 6, 2);
+  if (style === 'part') art.fillRect(5, 3, 1, 1);
+  if (style === 'curl') art.fillRect(4, 2, 2, 2).fillRect(10, 2, 2, 2);
   art.fillStyle(0xe23a46).fillRect(2, 6, 12, 5);
-  art.fillStyle(0xf5c16c).fillRect(2, 7, 3, 1);
+  if (captain) art.fillStyle(0xf5c16c).fillRect(2, 7, 3, 1);
   art.fillStyle(skin).fillRect(2, 10 + right, 2, 1).fillRect(12, 10 + left, 2, 1);
   art.fillStyle(0xf4eadd).fillRect(5, 11, 6, 2);
   number.forEach((row, y) => {
