@@ -1,73 +1,212 @@
 import Phaser from 'phaser';
 import { FAN_ZONES } from './base-map.js';
 import { GAME_RULES } from './game-config.js';
+import { animateActor, configureActor, createActorTextures, resetActor } from './pixel-actors.js';
 
+export const FAN_STATE = {
+  PATROL: 'PATROL',
+  ALERT: 'ALERT',
+  CHALLENGE: 'CHALLENGE',
+  RETURN: 'RETURN',
+};
+
+const { PATROL, ALERT, CHALLENGE, RETURN } = FAN_STATE;
+const BADGES = {
+  ALERT: { text: '!', color: '#ffd789' },
+  CHALLENGE: { text: '◆', color: '#ff8d97' },
+  RETURN: { text: '↩', color: '#d1e2f4' },
+};
 const rules = GAME_RULES.fans;
-const inset = 6;
 
 export class FanCrowd {
   constructor(scene, player, obstacles) {
-    createFanTexture(scene);
+    this.scene = scene;
+    this.player = player;
+    this.obstacles = obstacles;
+    this.sightLine = new Phaser.Geom.Line();
+    createActorTextures(scene, 'fan');
     this.group = scene.physics.add.group();
     this.zones = FAN_ZONES.map(zone => ({
       zone,
       marker: scene.add.graphics(),
       captureArea: new Phaser.Geom.Rectangle(zone.x + 8, zone.y + 8, zone.width - 16, zone.height - 16),
       occupied: null,
-      fans: Array.from({ length: rules.perZone }, (_, index) => {
-        const sprite = this.group.create(0, 0, 'fan').setDepth(1);
-        sprite.setSize(8, 8).setOffset(4, 7).setCollideWorldBounds(true);
-        // Fans block the player without being shoved by collisions.
-        sprite.setImmovable(true);
-        return { sprite, index, target: new Phaser.Math.Vector2(), nextPick: 0 };
-      }),
+      fans: [],
     }));
     scene.physics.add.collider(this.group, obstacles);
     scene.physics.add.collider(player, this.group);
-    this.count = this.group.getLength();
-    this.reset();
   }
 
-  reset() {
-    for (const { zone, fans } of this.zones) {
-      for (const fan of fans) {
-        // Stagger spawn points along each patrol's longer dimension.
-        const fraction = (fan.index + 0.5) / fans.length;
+  reset(difficulty) {
+    this.difficulty = difficulty;
+    this.challenge = null;
+    this.alertCount = 0;
+    this.nextChallengeAt = rules.initialGraceMs;
+    this.group.clear(true, true);
+    for (const patrol of this.zones) {
+      for (const fan of patrol.fans) fan.badge.destroy();
+      const { zone } = patrol;
+      patrol.fans = Array.from({ length: difficulty.fansPerZone }, (_, index) => {
+        const fraction = (index + 0.5) / difficulty.fansPerZone;
         const horizontal = zone.width >= zone.height;
         const x = zone.x + zone.width * (horizontal ? fraction : 0.5);
         const y = zone.y + zone.height * (horizontal ? 0.5 : fraction);
-        fan.sprite.body.reset(x, y);
-        fan.nextPick = 0;
-      }
+        const sprite = configureActor(this.group.create(x, y, 'fan-idle'), 'fan');
+        sprite.setPushable(false);
+        resetActor(sprite, 'fan', x, y);
+        const badge = this.scene.add.text(x, y - 9, '', {
+          fontFamily: 'monospace', fontStyle: 'bold', fontSize: '11px',
+          backgroundColor: '#242126', padding: { x: 2, y: 0 },
+        }).setOrigin(0.5, 1).setDepth(2).setVisible(false);
+        return { sprite, badge, zone, state: PATROL, target: { x, y }, nextPick: 0 };
+      });
     }
+    this.count = this.group.getLength();
     this.#refreshOccupation();
   }
 
-  update(time) {
-    for (const { zone, fans } of this.zones) {
+  update(time, mood) {
+    const outcome = this.challenge && time >= this.challenge.deadline
+      ? this.#completeChallenge(false, time) : null;
+
+    this.alertCount = 0;
+    for (const { fans } of this.zones) {
       for (const fan of fans) {
-        const { sprite, target } = fan;
+        this.#updateFan(fan, time, mood);
+        if (fan.state === ALERT) this.alertCount++;
+        fan.badge.setPosition(fan.sprite.x, fan.sprite.y - 9);
+        animateActor(fan.sprite, 'fan', fan.sprite.body.velocity.lengthSq() > 0);
+      }
+    }
+    this.#refreshOccupation();
+    return outcome;
+  }
+
+  challengeStatus(time) {
+    if (!this.challenge) return null;
+    const { startedAt, deadline, period, low, high } = this.challenge;
+    const elapsed = time - startedAt;
+    const progress = (elapsed % period) / period * 2;
+    return { low, high, position: 1 - Math.abs(progress - 1), remainingMs: deadline - time };
+  }
+
+  answerChallenge(time) {
+    const { position, low, high } = this.challengeStatus(time);
+    return this.#completeChallenge(position >= low && position <= high, time);
+  }
+
+  freeze(frozen) {
+    for (const sprite of this.group.getChildren()) {
+      if (frozen) sprite.anims.pause();
+      else sprite.anims.resume();
+    }
+  }
+
+  #updateFan(fan, time, mood) {
+    const { sprite, zone } = fan;
+    switch (fan.state) {
+      case PATROL:
+        if (!this.challenge && time >= this.nextChallengeAt && this.#canSee(sprite, rules.alertRange)) {
+          this.#setState(fan, ALERT);
+          fan.alertReady = time + this.difficulty.alertMs;
+          fan.alertEnds = fan.alertReady + rules.alertTimeoutMs;
+          sprite.setVelocity(0);
+          break;
+        }
         if (time >= fan.nextPick) {
-          target.set(
-            Phaser.Math.Between(zone.x + inset, zone.x + zone.width - inset),
-            Phaser.Math.Between(zone.y + inset, zone.y + zone.height - inset),
-          );
-          const distance = Phaser.Math.Distance.Between(sprite.x, sprite.y, target.x, target.y);
-          fan.nextPick = time + distance / rules.speed * 1000 +
+          this.#pickPatrolTarget(fan);
+          const distance = Phaser.Math.Distance.Between(sprite.x, sprite.y, fan.target.x, fan.target.y);
+          fan.nextPick = time + distance / this.difficulty.fanSpeed * 1000 +
             Phaser.Math.Between(rules.minWaitMs, rules.maxWaitMs);
         }
-        const dx = target.x - sprite.x;
-        const dy = target.y - sprite.y;
-        const distance = Math.hypot(dx, dy);
-        const speed = distance < 1 ? 0 : Math.min(rules.speed, distance * 30);
-        sprite.setVelocity(distance ? dx / distance * speed : 0, distance ? dy / distance * speed : 0);
-      }
+        this.#walkTo(fan, this.difficulty.fanSpeed);
+        break;
+
+      case ALERT:
+        if (this.challenge || time < this.nextChallengeAt || time >= fan.alertEnds ||
+            !this.#canSee(sprite, rules.releaseRange)) {
+          this.#returnToPatrol(fan, time);
+        } else if (time >= fan.alertReady && this.#canSee(sprite, rules.challengeRange)) {
+          this.#startChallenge(fan, time, mood);
+        } else {
+          const inset = rules.patrolInset;
+          fan.target.x = Phaser.Math.Clamp(this.player.x, zone.x + inset, zone.x + zone.width - inset);
+          fan.target.y = Phaser.Math.Clamp(this.player.y, zone.y + inset, zone.y + zone.height - inset);
+          this.#walkTo(fan, this.difficulty.fanSpeed * 0.65);
+        }
+        break;
+
+      case CHALLENGE:
+        sprite.setVelocity(0);
+        break;
+
+      case RETURN:
+        if (this.#walkTo(fan, this.difficulty.fanSpeed) || time >= fan.returnEnds) {
+          this.#setState(fan, PATROL);
+          fan.nextPick = time + rules.minWaitMs;
+        }
+        break;
     }
-    this.#refreshOccupation();
   }
 
-  stop() {
-    for (const sprite of this.group.getChildren()) sprite.setVelocity(0);
+  #canSee(sprite, range) {
+    const { x, y } = this.player;
+    if (Phaser.Math.Distance.Squared(sprite.x, sprite.y, x, y) > range * range) return false;
+    this.sightLine.setTo(sprite.x, sprite.y, x, y);
+    return !this.obstacles.getChildren().some(({ body }) =>
+      Phaser.Geom.Intersects.LineToRectangle(this.sightLine, body));
+  }
+
+  #pickPatrolTarget(fan) {
+    const { zone, target } = fan;
+    const inset = rules.patrolInset;
+    target.x = Phaser.Math.Between(zone.x + inset, zone.x + zone.width - inset);
+    target.y = Phaser.Math.Between(zone.y + inset, zone.y + zone.height - inset);
+  }
+
+  #walkTo({ sprite, target }, speed) {
+    const dx = target.x - sprite.x;
+    const dy = target.y - sprite.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance < 1) {
+      sprite.setVelocity(0);
+      return true;
+    }
+    const scale = Math.min(speed / distance, 30);
+    sprite.setVelocity(dx * scale, dy * scale);
+    return false;
+  }
+
+  #startChallenge(fan, time, mood) {
+    const center = Phaser.Math.FloatBetween(0.33, 0.67);
+    const halfWidth = (0.48 - mood * 0.0028) / 2;
+    this.challenge = {
+      fan, startedAt: time, deadline: time + GAME_RULES.challenge.durationMs,
+      period: 1700 - mood * 5, low: center - halfWidth, high: center + halfWidth,
+    };
+    this.#setState(fan, CHALLENGE);
+    fan.sprite.setVelocity(0);
+  }
+
+  #completeChallenge(passed, time) {
+    const { fan } = this.challenge;
+    this.challenge = null;
+    this.nextChallengeAt = time + this.difficulty.challengeCooldownMs;
+    this.#returnToPatrol(fan, time);
+    return passed ? 'passed' : 'missed';
+  }
+
+  #returnToPatrol(fan, time) {
+    this.#setState(fan, RETURN);
+    this.#pickPatrolTarget(fan);
+    fan.returnEnds = time + rules.returnTimeoutMs;
+  }
+
+  #setState(fan, state) {
+    fan.state = state;
+    const badge = BADGES[state];
+    fan.badge.setVisible(Boolean(badge));
+    if (badge) fan.badge.setText(badge.text).setColor(badge.color);
   }
 
   #refreshOccupation() {
@@ -85,16 +224,4 @@ export class FanCrowd {
       marker.lineStyle(1, color, occupied ? 0.9 : 0.45).strokeRect(zone.x, zone.y, zone.width, zone.height);
     }
   }
-}
-
-function createFanTexture(scene) {
-  const art = scene.make.graphics({ add: false });
-  art.fillStyle(0x242326).fillRect(2, 3, 12, 13);
-  art.fillStyle(0x4b657c).fillRect(3, 7, 10, 6);
-  art.fillStyle(0xe5b56d).fillRect(4, 2, 8, 4).fillRect(3, 5, 10, 2);
-  art.fillStyle(0xe1b48d).fillRect(5, 7, 6, 3);
-  art.fillStyle(0xf1d496).fillRect(4, 10, 8, 2).fillRect(10, 11, 2, 3);
-  art.fillStyle(0xb0bcc1).fillRect(5, 14, 2, 2).fillRect(9, 14, 2, 2);
-  art.generateTexture('fan', 16, 16);
-  art.destroy();
 }
