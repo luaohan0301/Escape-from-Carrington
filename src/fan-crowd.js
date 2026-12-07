@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { FAN_ZONES } from './base-map.js';
 import { GAME_RULES } from './game-config.js';
-import { animateActor, configureActor, createActorTextures, resetActor } from './pixel-actors.js';
+import { FACTIONS, FAN_SIGNS, animateActor, configureActor, createActorTextures, resetActor } from './pixel-actors.js';
 
 export const FAN_STATE = {
   PATROL: 'PATROL',
@@ -43,8 +43,11 @@ export class FanCrowd {
     this.alertCount = 0;
     this.nextChallengeAt = rules.initialGraceMs;
     this.group.clear(true, true);
-    for (const patrol of this.zones) {
-      for (const fan of patrol.fans) fan.badge.destroy();
+    for (const [zoneIndex, patrol] of this.zones.entries()) {
+      for (const fan of patrol.fans) {
+        fan.badge.destroy();
+        fan.sign?.destroy();
+      }
       const { zone } = patrol;
       patrol.fans = Array.from({ length: difficulty.fansPerZone }, (_, index) => {
         const fraction = (index + 0.5) / difficulty.fansPerZone;
@@ -53,12 +56,17 @@ export class FanCrowd {
         const y = zone.y + zone.height * (horizontal ? 0.5 : fraction);
         const sprite = configureActor(this.group.create(x, y, 'fan-idle'), 'fan');
         sprite.setPushable(false);
-        resetActor(sprite, 'fan', x, y);
+        const look = (zoneIndex + index) % FACTIONS.fan.looks.length;
+        resetActor(sprite, 'fan', x, y, look);
         const badge = this.scene.add.text(x, y - 9, '', {
           fontFamily: 'monospace', fontStyle: 'bold', fontSize: '11px',
           backgroundColor: '#242126', padding: { x: 2, y: 0 },
         }).setOrigin(0.5, 1).setDepth(2).setVisible(false);
-        return { sprite, badge, zone, state: PATROL, target: { x, y }, nextPick: 0 };
+        const sign = index === 0 ? this.scene.add.text(x, y + 8, FAN_SIGNS[zoneIndex], {
+          fontFamily: 'monospace', fontStyle: 'bold', fontSize: '6px', color: '#38272a',
+          backgroundColor: '#e7cca0', padding: { x: 2, y: 1 },
+        }).setOrigin(0.5, 0).setDepth(2) : null;
+        return { sprite, badge, sign, zone, state: PATROL, target: { x, y }, nextPick: 0 };
       });
     }
     this.count = this.group.getLength();
@@ -75,7 +83,8 @@ export class FanCrowd {
         this.#updateFan(fan, time, mood);
         if (fan.state === ALERT) this.alertCount++;
         fan.badge.setPosition(fan.sprite.x, fan.sprite.y - 9);
-        animateActor(fan.sprite, 'fan', fan.sprite.body.velocity.lengthSq() > 0);
+        fan.sign?.setPosition(fan.sprite.x, fan.sprite.y + 8).setVisible(fan.state === PATROL);
+        animateActor(fan.sprite, fan.sprite.body.velocity.lengthSq() > 0);
       }
     }
     this.#refreshOccupation();

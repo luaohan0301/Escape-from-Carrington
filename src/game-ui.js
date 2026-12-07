@@ -1,5 +1,6 @@
 import { version } from '../package.json';
-import { DIFFICULTIES } from './game-config.js';
+import { createSeasonMenu } from './season-menu.js';
+import { BULLETINS, FRONT_PAGES, SEASONS, TASK_HINTS } from './red-devils.js';
 
 const TASK_TEXT = {
   bus: '检查球队大巴',
@@ -24,7 +25,12 @@ export function createGameUI(document) {
   const reset = document.querySelector('#reset');
   const interact = document.querySelector('#interact');
   const replay = document.querySelector('#replay');
-  const difficulty = document.querySelector('#difficulty');
+  const area = document.querySelector('#play-area');
+  const game = document.querySelector('#game');
+  const seasonLabel = document.querySelector('#match-season');
+  const resultMeta = document.querySelector('#result-meta');
+  const menu = createSeasonMenu(document);
+  const exitFullscreen = bindFullscreen(document);
   const pause = document.querySelector('#pause');
   const pauseOverlay = document.querySelector('#paused-overlay');
   const fieldMessage = document.querySelector('#field-message');
@@ -34,17 +40,6 @@ export function createGameUI(document) {
   const touchButtons = document.querySelectorAll('[data-direction]');
 
   for (const badge of document.querySelectorAll('[data-version]')) badge.textContent = 'V' + version;
-  for (const [value, preset] of Object.entries(DIFFICULTIES)) {
-    const option = document.createElement('option');
-    option.value = value;
-    option.textContent = preset.label;
-    difficulty.append(option);
-  }
-
-  difficulty.addEventListener('keydown', event => {
-    if (event.key.startsWith('Arrow')) event.stopPropagation();
-  });
-  bindFullscreen(document);
   dialog.addEventListener('cancel', event => event.preventDefault());
 
   return {
@@ -53,22 +48,36 @@ export function createGameUI(document) {
       reset.addEventListener('click', () => scene.resetRun());
       replay.addEventListener('click', () => scene.resetRun());
       pause.addEventListener('click', () => scene.togglePause());
-      difficulty.addEventListener('change', () => {
-        scene.resetRun(difficulty.value);
-        document.querySelector('#game').focus({ preventScroll: true });
+      menu.bind(key => {
+        area.hidden = false;
+        scene.enterRun(key);
+        window.scrollTo(0, 0);
+        game.focus({ preventScroll: true });
       });
+      async function goToMenu() {
+        scene.leaveRun();
+        if (dialog.open) dialog.close();
+        await exitFullscreen();
+        area.hidden = true;
+        menu.show(scene.difficultyKey);
+        window.scrollTo(0, 0);
+      }
+      document.querySelector('#menu-return').addEventListener('click', goToMenu);
+      document.querySelector('#result-menu').addEventListener('click', goToMenu);
+    },
+    ready() {
+      menu.ready();
     },
     reset(difficultyKey, fanCount, staminaMax) {
       if (dialog.open) dialog.close();
       fans.textContent = fanCount;
-      difficulty.value = difficultyKey;
-      difficulty.disabled = false;
+      seasonLabel.textContent = SEASONS[difficultyKey].title;
       pause.disabled = false;
       meter.max = staminaMax;
       reset.disabled = false;
       this.setPaused(false);
-      this.showEvent('移动或交互后开始计时。');
-      this.showTask('bus', '靠近大巴后按 E 或点「交互」。');
+      updateText(fieldMessage, '赛前简报｜' + SEASONS[difficultyKey].headline + '。移动或交互后开始计时。');
+      this.showTask('bus', TASK_HINTS.bus);
     },
     setPaused(paused) {
       pauseOverlay.hidden = !paused;
@@ -83,8 +92,8 @@ export function createGameUI(document) {
     setHint(message) {
       hint.textContent = message;
     },
-    showEvent(message) {
-      fieldMessage.textContent = message;
+    showEvent(eventId) {
+      updateText(fieldMessage, BULLETINS[eventId]);
     },
     update({ seconds, stamina, mood, occupiedCount, zoneCount, alertCount, challenge }) {
       const timeText = [Math.floor(seconds / 60), seconds % 60]
@@ -112,14 +121,17 @@ export function createGameUI(document) {
         updateText(challengeTime, Math.ceil(remainingMs / 1000) + ' 秒');
       }
     },
-    finish(outcome, durationSeconds) {
+    finish(outcome, durationSeconds, difficultyKey) {
       const title = TASK_TEXT[outcome];
       const message = outcome === 'won' ? '小货车已离开训练基地。' : `${durationSeconds} 秒已到，球员未能撤离。`;
       this.showTask(outcome, message);
       interact.disabled = true;
       pause.disabled = true;
-      resultTitle.textContent = title;
-      resultDetail.textContent = message;
+      const frontPage = FRONT_PAGES[outcome];
+      resultTitle.textContent = frontPage.headline;
+      resultMeta.textContent = SEASONS[difficultyKey].title + ' · ' + title;
+      const caption = frontPage.captions[Math.floor(Math.random() * frontPage.captions.length)];
+      resultDetail.textContent = message + caption;
       dialog.showModal();
     },
   };
@@ -141,10 +153,8 @@ function bindFullscreen(document) {
   }
 
   button.addEventListener('click', async () => {
-    if (document.fullscreenElement === area) {
-      await document.exitFullscreen();
-    } else if (area.classList.contains('expanded')) {
-      area.classList.remove('expanded');
+    if (inFullscreen()) {
+      await exit();
     } else {
       try {
         await area.requestFullscreen();
@@ -155,6 +165,12 @@ function bindFullscreen(document) {
     }
     updateButton();
   });
+  async function exit() {
+    if (document.fullscreenElement === area) await document.exitFullscreen();
+    area.classList.remove('expanded');
+    updateButton();
+  }
+
   document.addEventListener('fullscreenchange', updateButton);
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && area.classList.contains('expanded') && !area.querySelector('dialog[open]')) {
@@ -163,4 +179,5 @@ function bindFullscreen(document) {
     }
   });
   updateButton();
+  return exit;
 }

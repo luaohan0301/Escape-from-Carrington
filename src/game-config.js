@@ -48,9 +48,9 @@ export const GAME_RULES = {
     minDelayMs: 13500,
     maxDelayMs: 21000,
     mood: [
-      { label: '球迷开始齐声助威，情绪 +15', mood: 15 },
-      { label: '广播播放球场音乐，情绪 −15', mood: -15 },
+      { id: 'boost', mood: 15 },
+      { id: 'calm', mood: -15 },
     ],
-    supplies: { label: '补给送达，体力 +24', stamina: 24 },
+    supplies: { id: 'supplies', stamina: 24 },
   },
 };

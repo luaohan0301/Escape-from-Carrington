@@ -1,3 +1,5 @@
+import { drawTeamBus, drawTrainingDecor } from './training-art.js';
+
 export const MAP_WIDTH = 480;
 export const MAP_HEIGHT = 288;
 export const PLAYER_START = { x: 276, y: 204 };
@@ -75,12 +77,7 @@ export function createBaseMap(scene) {
   rect(0x2e3538, 345, 88, 19, 14);
   rect(0xbd9d74, 351, 90, 2, 9);
 
-  box(0x222228, bus);
-  rect(0x9d2533, 301, 191, 107, 23);
-  rect(0xd44b47, 304, 192, 98, 14);
-  rect(0xf2d9b8, 304, 207, 98, 3);
-  for (let x = 311; x < 389; x += 11) rect(0x3b323a, x, 211, 8, 3);
-  rect(0x42565a, 400, 193, 7, 13);
+  drawTeamBus(graphics, bus);
   box(0x282929, van);
   rect(0xd4c2a1, 391, 240, 38, 16);
   rect(0xb5a587, 393, 242, 23, 12);
@@ -105,6 +102,7 @@ export function createBaseMap(scene) {
     });
   }
 
+  drawTrainingDecor(scene, graphics);
   label(29, 146, 'PITCH');
   label(333, 65, 'OFFICE');
   label(285, 234, 'PARKING');

@@ -5,23 +5,84 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#151517">
   <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAJklEQVR4nGOQlVUgCTHQUcNbR288iHoaSHbSiNRAy3ggOWnQSgMA5LGUTePZJvEAAAAASUVORK5CYII=">
-  <title>Escape from Carrington</title>
+  <title>Escape from Carrington — Red Devils Edition</title>
 </head>
 <body>
   <main class="shell">
     <header class="masthead">
-      <p class="edition"><span></span> 球员模式 <b data-version></b></p>
+      <p class="edition"><span></span> RED DEVILS EDITION <b data-version></b></p>
       <h1>ESCAPE FROM <strong>CARRINGTON<span>.</span></strong></h1>
     </header>
 
-    <div id="play-area">
+    <section id="season-menu" aria-labelledby="season-title">
+      <div class="ticker">
+        <span class="ticker-tag">虚构快讯</span>
+        <div id="ticker-headline" class="ticker-headline"></div>
+        <button type="button" id="ticker-toggle" aria-label="暂停滚动新闻" aria-pressed="false">Ⅱ</button>
+      </div>
+      <div class="season-layout">
+        <section class="season-card" aria-labelledby="season-title">
+          <div class="season-hero">
+            <div class="hero-content">
+              <p class="hero-label">THE CARRINGTON TIMES · 虚构赛前版</p>
+              <h2 id="season-title">卡灵顿<span>，</span><br>开球之前。</h2>
+              <p>积分榜上要拿分，停车场里要抢时间。</p>
+            </div>
+            <div class="hero-pitch" aria-hidden="true">
+              <div class="hero-kit"><span>7</span></div>
+            </div>
+          </div>
+          <div class="season-controls">
+            <h3 id="scenario-label">选择赛季剧情</h3>
+            <div id="scenarios" role="group" aria-labelledby="scenario-label"></div>
+            <div class="season-preview">
+              <p id="season-headline"></p>
+              <p id="season-metrics"></p>
+            </div>
+            <button type="button" id="kickoff" disabled>开球 · 进入赛前简报 <span aria-hidden="true">→</span></button>
+          </div>
+        </section>
+        <section class="panel standings-panel" aria-labelledby="standings-title">
+          <div class="standings-heading">
+            <div>
+              <h2 id="standings-title">英超积分榜</h2>
+              <p id="standings-note">第 32 轮 · 虚构剧情数据</p>
+            </div>
+            <button type="button" id="find-united">查看曼联 ↓</button>
+          </div>
+          <div id="standings-scroll" tabindex="0" role="region" aria-label="英超积分榜，可滚动">
+            <table class="standings" aria-describedby="standings-note">
+              <thead><tr>
+                <th scope="col">名次</th><th scope="col">球队</th><th scope="col">场</th>
+                <th scope="col">胜</th><th scope="col">平</th><th scope="col">负</th>
+                <th scope="col">净胜</th><th scope="col">积分</th><th scope="col">近 5 场</th>
+              </tr></thead>
+              <tbody id="standings-body"></tbody>
+            </table>
+          </div>
+          <div class="standings-key"><span><b>↓</b> 降级区</span><span>近 5 场从左至右由旧到新</span></div>
+        </section>
+      </div>
+    </section>
+
+    <dialog id="brief" class="newspaper" aria-labelledby="brief-title" aria-describedby="brief-detail">
+      <header class="paper-masthead"><strong>The Carrington Times</strong><span>赛前简报 · 虚构足球新闻</span></header>
+      <h2 id="brief-title"></h2>
+      <p id="brief-metrics" class="paper-meta"></p>
+      <p id="brief-detail"></p>
+      <div class="paper-actions">
+        <button type="button" id="brief-back">返回</button>
+        <button type="button" id="enter-game">开始撤离</button>
+      </div>
+    </dialog>
+
+    <div id="play-area" hidden>
       <div class="layout">
         <section class="panel" aria-labelledby="map-title">
           <div class="panel-head map-toolbar">
             <h2 id="map-title">基地地图</h2>
             <div class="toolbar-actions">
-              <label for="difficulty">难度</label>
-              <select id="difficulty" disabled></select>
+              <button type="button" id="menu-return">主菜单</button>
               <button type="button" id="pause" aria-keyshortcuts="P" disabled>暂停</button>
               <button type="button" id="fullscreen">全屏</button>
             </div>
@@ -31,7 +92,7 @@
             <div class="hud-task"><span>当前任务</span><strong id="task" aria-live="polite">检查球队大巴</strong></div>
             <div><label for="stamina">体力 <b id="stamina-value">100%</b></label><meter id="stamina" min="0" max="100" value="100"></meter></div>
             <div><span>球迷人数</span><strong id="fans"></strong></div>
-            <div><span>球迷情绪</span><strong id="mood"></strong></div>
+            <div><span>球迷不满</span><strong id="mood"></strong></div>
           </div>
           <div class="field-status">
             <p id="field-message" aria-live="polite"></p>
@@ -46,7 +107,7 @@
           </div>
           <div class="legend" aria-label="地图图例">
             <span><i class="red"></i> 球员</span>
-            <span><i class="blue"></i> 球迷</span>
+            <span><i class="supporters"></i> 球迷</span>
             <span><i class="gold"></i> 占领区 <b id="occupied"></b></span>
             <span><b class="alert-key">!</b> 警觉 <b id="alerts">0</b></span>
             <span><b class="challenge-key">◆</b> 挑战</span>
@@ -55,7 +116,7 @@
         </section>
 
         <aside class="panel instructions" aria-labelledby="controls-title">
-          <div class="panel-head"><h2 id="controls-title">操作</h2><span>CONTROLS</span></div>
+          <div class="panel-head"><h2 id="controls-title">操作</h2><span id="match-season"></span></div>
           <div class="instructions-body">
             <div class="control-row"><span>移动</span><div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></div></div>
             <div class="control-row"><span>也可使用</span><div><kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd></div></div>
@@ -76,13 +137,18 @@
           </div>
         </aside>
       </div>
-      <dialog id="result" aria-labelledby="result-title" aria-describedby="result-detail">
+      <dialog id="result" class="newspaper" aria-labelledby="result-title" aria-describedby="result-detail">
+        <header class="paper-masthead"><strong>The Carrington Times</strong><span>终场特刊 · 虚构足球新闻</span></header>
         <h2 id="result-title"></h2>
+        <p id="result-meta" class="paper-meta"></p>
         <p id="result-detail"></p>
-        <button type="button" id="replay">再玩一次</button>
+        <div class="paper-actions">
+          <button type="button" id="result-menu">主菜单</button>
+          <button type="button" id="replay">再玩一次</button>
+        </div>
       </dialog>
     </div>
-    <footer>虚构剧情 <span data-version></span></footer>
+    <footer>同人游戏 · 虚构赛季与新闻 <span data-version></span></footer>
   </main>
   <script type="module" src="/src/main.js"></script>
 </body>

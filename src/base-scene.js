@@ -4,7 +4,8 @@ import { createPlayerControls } from './controls.js';
 import { createEscapeObjective } from './escape-objective.js';
 import { FanCrowd } from './fan-crowd.js';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, GAME_RULES } from './game-config.js';
-import { animateActor, configureActor, createActorTextures, resetActor } from './pixel-actors.js';
+import { TASK_HINTS } from './red-devils.js';
+import { FACTIONS, animateActor, configureActor, createActorTextures, resetActor } from './pixel-actors.js';
 
 const rules = GAME_RULES.player;
 
@@ -28,14 +29,31 @@ export class BaseScene extends Phaser.Scene {
     this.crowd = new FanCrowd(this, this.player, obstacles);
     this.objective = createEscapeObjective(rules.interactionRange);
     this.vehicleMarker = this.add.graphics();
+    this.activeRun = false;
     this.resetRun();
+    this.leaveRun();
+    this.ui.ready();
+  }
+
+  enterRun(difficultyKey) {
+    this.activeRun = true;
+    this.resetRun(difficultyKey);
+  }
+
+  leaveRun() {
+    this.activeRun = false;
+    this.controls.clear();
+    this.player.setVelocity(0);
+    this.physics.pause();
+    this.freezeActors(true);
   }
 
   resetRun(difficultyKey = this.difficultyKey ?? DEFAULT_DIFFICULTY) {
     this.difficultyKey = difficultyKey;
     this.difficulty = DIFFICULTIES[difficultyKey];
     this.controls.clear();
-    resetActor(this.player, 'player', PLAYER_START.x, PLAYER_START.y);
+    const look = Phaser.Math.Between(0, FACTIONS.player.looks.length - 1);
+    resetActor(this.player, 'player', PLAYER_START.x, PLAYER_START.y, look);
     this.crowd.reset(this.difficulty);
     this.objective.reset();
     this.physics.resume();
@@ -54,7 +72,7 @@ export class BaseScene extends Phaser.Scene {
   }
 
   togglePause() {
-    if (this.ended) return;
+    if (!this.activeRun || this.ended) return;
     this.paused = !this.paused;
     this.controls.clear();
     this.player.setVelocity(0);
@@ -100,7 +118,7 @@ export class BaseScene extends Phaser.Scene {
     this.adjustStamina(event.stamina ?? 0);
     this.nextEventAt = this.elapsedMs +
       Phaser.Math.Between(GAME_RULES.events.minDelayMs, GAME_RULES.events.maxDelayMs);
-    this.ui.showEvent(event.label);
+    this.ui.showEvent(event.id);
   }
 
   adjustMood(change) {
@@ -123,7 +141,7 @@ export class BaseScene extends Phaser.Scene {
   }
 
   interact() {
-    if (this.paused || this.ended) return;
+    if (!this.activeRun || this.paused || this.ended) return;
     this.startRun();
     if (this.crowd.challenge) {
       this.settleChallenge(this.crowd.answerChallenge(this.elapsedMs));
@@ -132,10 +150,10 @@ export class BaseScene extends Phaser.Scene {
 
     const result = this.objective.interact(this.player);
     if (result === 'out-of-range') {
-      this.ui.setHint(this.objective.stage === 'bus' ? '再靠近一点，检查球队大巴。' : '再靠近一点，到小货车旁交互。');
+      this.ui.setHint(this.objective.stage === 'bus' ? TASK_HINTS.busFar : TASK_HINTS.vanFar);
     } else if (result === 'advanced') {
       this.markTarget();
-      this.ui.showTask('van', '大巴暂时走不了。找到停车场的小货车，靠近后交互撤离。');
+      this.ui.showTask('van', TASK_HINTS.van);
     } else {
       this.finish(result);
     }
@@ -149,11 +167,11 @@ export class BaseScene extends Phaser.Scene {
     this.controls.clear();
     this.vehicleMarker.clear();
     this.updateHUD();
-    this.ui.finish(outcome, this.difficulty.durationSeconds);
+    this.ui.finish(outcome, this.difficulty.durationSeconds, this.difficultyKey);
   }
 
   update(_, delta) {
-    if (this.paused || this.ended) return;
+    if (!this.activeRun || this.paused || this.ended) return;
 
     const direction = this.controls.read();
     if (direction.lengthSq() > 0) this.startRun();
@@ -181,7 +199,7 @@ export class BaseScene extends Phaser.Scene {
     }
     direction.normalize().scale(moving ? (sprinting ? rules.sprintSpeed : rules.walkSpeed) : 0);
     this.player.setVelocity(direction.x, direction.y);
-    animateActor(this.player, 'player', moving);
+    animateActor(this.player, moving);
     this.updateHUD();
   }
 }

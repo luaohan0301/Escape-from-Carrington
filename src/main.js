@@ -4,6 +4,7 @@ import { MAP_WIDTH, MAP_HEIGHT } from './base-map.js';
 import { createTouchControls } from './controls.js';
 import { createGameUI } from './game-ui.js';
 import './style.css';
+import './edition.css';
 
 const ui = createGameUI(document);
 const touch = createTouchControls(document.querySelector('.instructions-body'));
