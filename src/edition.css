@@ -234,6 +234,5 @@
 .score-breakdown dd { margin: 0; font-weight: 800; }
 
 @media (max-width: 690px) {
-  #team-status { grid-column: 1 / -1; }
   #achievements { grid-template-columns: 1fr; }
 }

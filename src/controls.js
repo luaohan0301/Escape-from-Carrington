@@ -2,37 +2,65 @@ import Phaser from 'phaser';
 
 export function createTouchControls(root) {
   const buttons = [...root.querySelectorAll('[data-direction]')];
-  const pointers = new Map();
+  const held = new Map();
+  const usesTouchEvents = 'ontouchstart' in window;
 
   function refresh() {
     for (const button of buttons) button.classList.toggle('is-held', isHeld(button.dataset.direction));
   }
 
   function isHeld(direction) {
-    return [...pointers.values()].some(button => button.dataset.direction === direction);
+    for (const button of held.values()) {
+      if (button.dataset.direction === direction) return true;
+    }
+    return false;
   }
 
   function clear() {
-    pointers.clear();
+    held.clear();
     refresh();
   }
 
-  function release(event) {
-    if (pointers.delete(event.pointerId)) refresh();
+  function releasePointer(event) {
+    if (held.delete('pointer:' + event.pointerId)) refresh();
+  }
+
+  if (usesTouchEvents) {
+    // A second finger may start on a different button while the first is held.
+    root.addEventListener('touchstart', event => {
+      let handled = false;
+      for (const { identifier, target } of Array.from(event.changedTouches)) {
+        const button = target.closest?.('button[data-direction]');
+        if (!button || button.disabled || !root.contains(button)) continue;
+        held.set('touch:' + identifier, button);
+        handled = true;
+      }
+      if (!handled) return;
+      if (event.cancelable) event.preventDefault();
+      refresh();
+    }, { passive: false });
+
+    function releaseTouches(event) {
+      for (const { identifier } of Array.from(event.changedTouches)) held.delete('touch:' + identifier);
+      refresh();
+    }
+    for (const type of ['touchend', 'touchcancel']) {
+      document.addEventListener(type, releaseTouches, { capture: true, passive: true });
+    }
   }
 
   for (const button of buttons) {
     button.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
+      if (button.disabled || (usesTouchEvents && event.pointerType === 'touch')) return;
+      if (event.pointerType !== 'touch' && event.button !== 0) return;
       event.preventDefault();
-      button.setPointerCapture(event.pointerId);
-      pointers.set(event.pointerId, button);
+      held.set('pointer:' + event.pointerId, button);
       refresh();
     });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      button.addEventListener(type, release);
-    }
     button.addEventListener('contextmenu', event => event.preventDefault());
+  }
+  for (const type of ['pointerup', 'pointercancel']) {
+    document.addEventListener(type, releasePointer, { capture: true });
   }
 
   window.addEventListener('blur', clear);

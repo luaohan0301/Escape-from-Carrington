@@ -145,9 +145,11 @@ kbd { display: inline-block; min-width: 21px; text-align: center; background: #2
 .dpad button:first-child { grid-column: 2; }
 .dpad button:nth-child(2) { grid-column: 1; }
 button { color: var(--ink); font: inherit; cursor: pointer; border-radius: 0; }
-.dpad button, .action-row button { border: 1px solid #70636a; background: #2a282c; min-height: 45px; touch-action: none; user-select: none; -webkit-user-select: none; }
-.dpad button:hover, .action-row button:hover { background: #3d3339; }
-button.is-held { background: #a52835; border-color: #ff8990; }
+.dpad button, .action-row button { border: 1px solid #70636a; background: #2a282c; min-height: 45px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@media (hover: hover) {
+  .dpad button:hover, .action-row button:hover { background: #3d3339; }
+}
+.touch-deck [data-direction].is-held { background: #a52835; border-color: #ff8990; }
 button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #f5c16c; outline-offset: 2px; }
 .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 10px; }
 .action-row #interact { border-color: #9b7661; }
@@ -168,16 +170,35 @@ footer { display: flex; justify-content: space-between; gap: 10px; padding: 18px
   .toolbar-actions button, .toolbar-actions select { min-height: 44px; }
   .legend { gap: 4px 10px; padding: 6px 8px; font-size: .72rem; }
   .hud-task strong { font-size: .83rem; }
-  .instructions-body { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; }
-  .control-row { grid-column: 1; font-size: .78rem; padding: 5px 0; }
+  .control-row { font-size: .78rem; padding: 5px 0; }
   kbd { min-width: 18px; padding: 2px 3px; }
-  .dpad { grid-column: 2; grid-row: 1 / 4; margin: 0; grid-template-columns: repeat(3, 44px); }
-  .action-row { grid-column: 2; grid-row: 4; margin-top: 5px; }
-  .hint, #reset { grid-column: 1 / -1; }
   .hint { min-height: 0; }
+}
+
+@media (max-width: 690px), (pointer: coarse) {
+  .instructions-body { display: flex; flex-direction: column; }
+  .touch-deck {
+    order: -1;
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 8px;
+  }
+  .dpad { margin: 0; grid-template-columns: repeat(3, 48px); }
+  .touch-deck .action-row { grid-template-columns: 1fr; width: clamp(76px, 26vw, 112px); margin: 0; }
+  .dpad button, .action-row button { min-height: 48px; }
+  .touch-deck #sprint-action { border-color: #b94a54; background: #70232c; }
+  .touch-deck #sprint-action.is-held { border-color: #ff8990; background: #a52835; }
+}
+
+@media (pointer: coarse) {
+  .keyboard-help { display: none; }
+}
+
+@media (pointer: coarse) and (min-width: 691px) {
+  .layout { grid-template-columns: minmax(0, 1fr) 276px; }
 }
 
 @media (max-width: 360px) {
   .instructions-body { padding-inline: 8px; }
-  .control-row { gap: 4px; }
 }
