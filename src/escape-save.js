@@ -60,3 +60,32 @@ export function createEscapeSave(storage) {
     },
   };
 }
+
+export const FAN_SAVE_KEY = 'carrington-fan-record-v1';
+
+export function createFanSave(storage) {
+  let saved;
+  try {
+    saved = JSON.parse(storage?.getItem(FAN_SAVE_KEY));
+  } catch {
+    saved = null;
+  }
+  const profile = {
+    clears: integer(saved?.clears),
+    highScore: Math.min(100, integer(saved?.highScore)),
+    bestGrade: RANKS.includes(saved?.bestGrade) ? saved.bestGrade : null,
+  };
+  return {
+    profile,
+    record(result) {
+      if (result.won) profile.clears++;
+      profile.highScore = Math.max(profile.highScore, result.total);
+      if (!profile.bestGrade || RANKS.indexOf(result.grade) < RANKS.indexOf(profile.bestGrade)) profile.bestGrade = result.grade;
+      try {
+        storage?.setItem(FAN_SAVE_KEY, JSON.stringify(profile));
+      } catch {
+        // Retain the session record when storage is unavailable.
+      }
+    },
+  };
+}

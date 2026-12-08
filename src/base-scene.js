@@ -8,6 +8,7 @@ import { TASK_HINTS } from './red-devils.js';
 import { animateActor, configureActor, createActorTextures, resetActor } from './pixel-actors.js';
 import { TeamSquad } from './team-squad.js';
 import { scoreEscape } from './scoring.js';
+import { createMatchEvents, MAX_EVENT_EXTRA_MS, RAIN_SPEED } from './match-events.js';
 
 const rules = GAME_RULES.player;
 
@@ -78,6 +79,9 @@ export class BaseScene extends Phaser.Scene {
     this.lockOpen = false;
     this.challengeAttempts = 0;
     this.challengeWins = 0;
+    this.eventsDeck = createMatchEvents('player');
+    this.addedTime = 0;
+    this.slowUntil = 0;
     this.markTarget();
     this.ui.reset(this.difficultyKey, this.crowd.count, rules.staminaMax);
     this.updateHUD();
@@ -141,15 +145,18 @@ export class BaseScene extends Phaser.Scene {
   startRun() {
     if (this.started) return;
     this.started = true;
-    this.applyEvent(GAME_RULES.events.mood);
+    this.applyEvent();
   }
 
-  applyEvent(options) {
-    const event = Phaser.Utils.Array.GetRandom(options);
+  applyEvent() {
+    const event = this.eventsDeck.take(this.elapsedMs);
+    if (!event) return;
     this.adjustMood(event.mood ?? 0);
     this.adjustStamina(event.stamina ?? 0);
-    this.nextEventAt = this.elapsedMs +
-      Phaser.Math.Between(GAME_RULES.events.minDelayMs, GAME_RULES.events.maxDelayMs);
+    const extra = Math.min(event.addedTime ?? 0, MAX_EVENT_EXTRA_MS - this.addedTime);
+    this.addedTime += extra;
+    this.remainingMs += extra;
+    if (event.slowMs) this.slowUntil = this.elapsedMs + event.slowMs;
     this.ui.showEvent(event.id);
   }
 
@@ -281,7 +288,7 @@ export class BaseScene extends Phaser.Scene {
       return;
     }
 
-    if (this.elapsedMs >= this.nextEventAt) this.applyEvent([...GAME_RULES.events.mood, GAME_RULES.events.supplies]);
+    this.applyEvent();
     if (this.lockOpen && this.lock.expired(this.elapsedMs)) this.answerLock();
     let stage = this.objective.stage;
     const canChallenge = !this.lockOpen && stage !== 'boarding' && stage !== 'depart';
@@ -300,7 +307,8 @@ export class BaseScene extends Phaser.Scene {
       const rate = sprinting ? -rules.staminaDrainPerSecond : rules.staminaRecoveryPerSecond;
       this.adjustStamina(rate * delta / 1000);
     }
-    direction.normalize().scale(moving ? (sprinting ? rules.sprintSpeed : rules.walkSpeed) : 0);
+    const rain = this.elapsedMs < this.slowUntil ? RAIN_SPEED : 1;
+    direction.normalize().scale(moving ? rain * (sprinting ? rules.sprintSpeed : rules.walkSpeed) : 0);
     this.player.setVelocity(direction.x, direction.y);
     animateActor(this.player, moving);
     this.updateHUD();

@@ -63,3 +63,37 @@ export const FRONT_PAGES = {
     ],
   },
 };
+
+export const FAN_FRONT_PAGES = {
+  won: {
+    headline: 'THE STANDS STEAL THE SHOW!',
+    captions: ['终场最佳给了看台。第一次，节拍器拿到了比赛用球。', '红魔小队还在排练，看台已经把积分带回家。'],
+  },
+  lost: {
+    headline: 'UNITED WIN THE TOUCHLINE DUEL!',
+    captions: ['标语只差最后一格。本报把它留给下一期填字游戏。', '红魔小队先交卷，节奏看台把加演留到下一轮。'],
+  },
+};
+
+export const MATCH_BULLETINS = {
+  player: {
+    ...BULLETINS,
+    fergie: '弗格森时间｜步行倒计时 +6 秒',
+    rain: '曼彻斯特暴雨｜步行移速降低 18%，持续 5 秒',
+    var: 'VAR 介入｜复核流程，步行倒计时 +4 秒',
+    injury: '伤病危机｜临时调整阵容，体力 −14',
+    morale: '更衣室士气｜体力 +18，球迷不满 −8',
+    fixtures: '魔鬼赛程｜体力 −10，球迷不满 +8',
+  },
+  fan: {
+    boost: '助威开场｜看台积分 +4',
+    calm: '广播调音｜红魔小队进度暂停 2 秒',
+    supplies: '补给快讯｜看台积分 +8',
+    fergie: '弗格森时间｜助威倒计时 +6 秒，红魔小队暂停 2 秒',
+    rain: '曼彻斯特暴雨｜移速降低 18%，持续 5 秒',
+    var: 'VAR 介入｜红魔小队进度暂停 4 秒',
+    injury: '伤病危机｜若鼓舞在冷却，额外等待 2.5 秒',
+    morale: '更衣室士气｜看台积分 +10',
+    fixtures: '魔鬼赛程｜红魔小队最多抢先 2.5 秒',
+  },
+};

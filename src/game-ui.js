@@ -1,7 +1,8 @@
 import { version } from '../package.json';
 import { createRecordUI } from './record-ui.js';
 import { createSeasonMenu } from './season-menu.js';
-import { BULLETINS, FRONT_PAGES, SEASONS, TASK_HINTS } from './red-devils.js';
+import { FAN_TILES } from './fan-mode-config.js';
+import { FAN_FRONT_PAGES, MATCH_BULLETINS, FRONT_PAGES, SEASONS, TASK_HINTS } from './red-devils.js';
 
 const TASK_TEXT = {
   bus: '1/6 检查球队大巴',
@@ -48,6 +49,19 @@ export function createGameUI(document) {
   const track = document.querySelector('#challenge-track');
   const challengeTime = document.querySelector('#challenge-time');
   const touchButtons = document.querySelectorAll('[data-direction]');
+  const fanSkill = document.querySelector('#fan-skill');
+  const resourceLabel = document.querySelector('#resource-label');
+  const puzzle = document.querySelector('#fan-puzzle');
+  const puzzleTarget = document.querySelector('#fan-puzzle-target');
+  const puzzleTiles = document.querySelector('#fan-tiles');
+  const challengeInstruction = document.querySelector('#challenge-instruction');
+  const tiles = FAN_TILES.map((symbol, index) => {
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.textContent = (index + 1) + ' ' + symbol;
+    puzzleTiles.append(tile);
+    return tile;
+  });
 
   let rosterText = '';
   const names = { captain: '队长', waiting: '待召集', moving: '赶往集合点', gathered: '已集合', boarding: '登车中', aboard: '已登车' };
@@ -85,9 +99,11 @@ export function createGameUI(document) {
       reset.addEventListener('click', () => scene.resetRun());
       replay.addEventListener('click', () => scene.resetRun());
       pause.addEventListener('click', () => scene.togglePause());
-      menu.bind(key => {
+      fanSkill.addEventListener('click', () => scene.skill());
+      tiles.forEach((tile, index) => tile.addEventListener('click', () => scene.tile(index)));
+      menu.bind((key, faction) => {
         area.hidden = false;
-        scene.enterRun(key);
+        scene.enterRun(key, faction);
         window.scrollTo(0, 0);
         game.focus({ preventScroll: true });
       });
@@ -96,7 +112,7 @@ export function createGameUI(document) {
         if (dialog.open) dialog.close();
         await exitFullscreen();
         area.hidden = true;
-        menu.show(scene.difficultyKey);
+        menu.show(scene.difficultyKey, scene.faction);
         window.scrollTo(0, 0);
       }
       document.querySelector('#menu-return').addEventListener('click', goToMenu);
@@ -107,15 +123,82 @@ export function createGameUI(document) {
     },
     reset(difficultyKey, fanCount, staminaMax) {
       if (dialog.open) dialog.close();
+      meter.removeAttribute('aria-valuetext');
       fans.textContent = fanCount;
       seasonLabel.textContent = SEASONS[difficultyKey].title;
       pause.disabled = false;
       meter.max = staminaMax;
       reset.disabled = false;
+      area.classList.remove('fan-mode');
+      fanSkill.hidden = true;
+      puzzle.hidden = true;
+      document.querySelector('#fan-legend').hidden = true;
+      document.querySelector('#sprint-action').hidden = false;
+      challengeView.hidden = true;
+      fieldMessage.hidden = false;
+      updateText(challengeInstruction, '游标进入金色区时按 E 或点「挑战」');
+      updateText(interact, '交互');
       this.setDriving(false);
       this.setPaused(false);
       updateText(fieldMessage, '赛前简报｜' + SEASONS[difficultyKey].headline + '。移动或交互后开始计时。');
       this.showTask('bus', TASK_HINTS.bus);
+    },
+    resetFan(difficultyKey) {
+      this.reset(difficultyKey, 0, 100);
+      area.classList.add('fan-mode');
+      document.querySelector('#map-title').textContent = '看台竞技场';
+      document.querySelector('#clock-label').textContent = '助威时间';
+      resourceLabel.textContent = 'AI 进度';
+      document.querySelector('#count-label').textContent = '看台积分';
+      document.querySelector('#mood-label').textContent = '区域';
+      document.querySelector('#team-status').hidden = true;
+      document.querySelector('#base-legend').hidden = true;
+      document.querySelector('#sprint-label').textContent = '鼓舞';
+      document.querySelector('#sprint-key').textContent = 'F';
+      document.querySelector('#fan-legend').hidden = false;
+      document.querySelector('#sprint-action').hidden = true;
+      fanSkill.hidden = false;
+      game.setAttribute('aria-label', '俯视角虚构看台竞技场');
+      this.setHint('走入活动区后交互。鼓舞可提速计分或放宽节奏判定。');
+      updateText(fieldMessage, '看台快讯｜完成三项活动，赶在红魔小队前达到目标积分。');
+    },
+    updateFan(match, station, paused) {
+      renderClock(Math.ceil(match.timeLeft / 1000));
+      renderResource(Math.floor(match.aiProgress * 100));
+      updateText(fans, `${Math.floor(match.points)}/${match.config.goal}`);
+      updateText(moodValue, match.owned.size + '/3');
+      const activity = station && !match.owned.has(station.id) ? station.label : '完成活动并累计积分';
+      updateText(task, activity);
+      updateText(resourceLabel, 'AI · ' + match.aiStage);
+      const accessibleProgress = match.aiStage + ' · ' + staminaValue.textContent;
+      if (meter.getAttribute('aria-valuetext') !== accessibleProgress) meter.setAttribute('aria-valuetext', accessibleProgress);
+      fanSkill.disabled = paused || match.cooldown > 0 || Boolean(match.outcome);
+      updateText(fanSkill, match.cooldown ? '鼓舞 ' + Math.ceil(match.cooldown / 1000) + 's' : '鼓舞');
+      const challenge = !match.outcome && match.challenge;
+      const rhythm = challenge?.kind === 'rhythm';
+      const banner = challenge?.kind === 'banner';
+      challengeView.hidden = !rhythm;
+      puzzle.hidden = !banner;
+      fieldMessage.hidden = rhythm || banner;
+      interact.disabled = paused || Boolean(match.outcome) || Boolean(challenge && !rhythm);
+      updateText(interact, rhythm ? '打拍' : '交互');
+      if (rhythm) {
+        const { low, high, position, beat, beats, hits, required } = match.rhythmStatus();
+        updateText(challengeTitle, `节奏 ${hits}/${required}`);
+        updateText(challengeInstruction, '游标进入金色区时按 E 或点「打拍」');
+        updateText(challengeTime, `第 ${beat + 1}/${beats} 拍`);
+        track.style.setProperty('--target-start', low * 100 + '%');
+        track.style.setProperty('--target-width', (high - low) * 100 + '%');
+        track.style.setProperty('--cursor', position * 100 + '%');
+      } else if (banner) {
+        const { pattern, entered } = challenge;
+        const target = pattern.map(index => FAN_TILES[index]).join(' → ');
+        updateText(puzzleTarget, `标语 ${entered}/${pattern.length} · ${target}`);
+        tiles.forEach((tile, index) => { tile.disabled = paused || pattern.slice(0, entered).includes(index); });
+      } else if (challenge?.kind === 'flag') {
+        const seconds = Math.ceil((match.config.flagMs - match.elapsed + challenge.start) / 1000);
+        updateText(task, `守住积分旗 ${seconds} 秒`);
+      }
     },
     setDriving(driving) {
       area.classList.toggle('driving', driving);
@@ -167,8 +250,8 @@ export function createGameUI(document) {
     setHint(message) {
       hint.textContent = message;
     },
-    showEvent(eventId) {
-      updateText(fieldMessage, BULLETINS[eventId]);
+    showEvent(eventId, faction = 'player') {
+      updateText(fieldMessage, MATCH_BULLETINS[faction][eventId]);
     },
     update({ seconds, stamina, mood, occupiedCount, zoneCount, alertCount, team, challenge }) {
       renderClock(seconds);
@@ -196,11 +279,15 @@ export function createGameUI(document) {
     },
     finish(result, difficultyKey) {
       const outcome = result.won ? 'won' : 'lost';
-      const title = result.won ? '撤离成功' : '任务失败';
-      this.showTask(outcome, result.reason);
+      const fan = result.faction === 'fan';
+      const title = fan ? (result.won ? '看台获胜' : '看台落后') : (result.won ? '撤离成功' : '任务失败');
+      if (fan) {
+        updateText(task, title);
+        this.setHint(result.reason);
+      } else this.showTask(outcome, result.reason);
       interact.disabled = true;
       pause.disabled = true;
-      const frontPage = FRONT_PAGES[outcome];
+      const frontPage = (fan ? FAN_FRONT_PAGES : FRONT_PAGES)[outcome];
       resultTitle.textContent = frontPage.headline;
       resultMeta.textContent = SEASONS[difficultyKey].title + ' · ' + title;
       const caption = frontPage.captions[Math.floor(Math.random() * frontPage.captions.length)];

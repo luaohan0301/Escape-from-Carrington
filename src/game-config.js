@@ -50,13 +50,4 @@ export const GAME_RULES = {
     moodOnWin: -8,
     moodOnMiss: 8,
   },
-  events: {
-    minDelayMs: 13500,
-    maxDelayMs: 21000,
-    mood: [
-      { id: 'boost', mood: 15 },
-      { id: 'calm', mood: -15 },
-    ],
-    supplies: { id: 'supplies', stamina: 24 },
-  },
 };

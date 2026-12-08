@@ -236,3 +236,20 @@
 @media (max-width: 690px) {
   #achievements { grid-template-columns: 1fr; }
 }
+
+#factions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+#factions button {
+  min-height: 42px; background: #302228; border: 1px solid #65404a; font-weight: 750;
+}
+#factions button[aria-pressed="true"] { color: #ffe3ba; background: #73303d; border-color: #f06677; }
+#fan-record { margin: 8px 0 0; color: #e7c59c; font-size: .8rem; }
+#fan-puzzle { width: 100%; }
+#fan-puzzle-target { color: #ffe1b4; margin-bottom: 4px; font-weight: 750; }
+#fan-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+#fan-tiles button { min-height: 44px; background: #40242b; border: 1px solid #80515b; color: #fff1df; padding: 2px; }
+#fan-skill:enabled { background: #623230; border-color: #bd7c5d; }
+
+@media (max-width: 690px) {
+  .fan-mode .hud { grid-template-columns: .8fr 1.25fr .92fr .93fr .62fr; }
+  .fan-mode #fans, .fan-mode #mood { font-size: .93rem; }
+}

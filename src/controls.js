@@ -81,6 +81,8 @@ export function createPlayerControls(scene, touch, actions, { driving = false } 
     const key = event.key.toLowerCase();
     if (key === 'e') actions.interact();
     if (key === 'p') actions.togglePause();
+    if (key === 'f') actions.skill?.();
+    if (/^[1-5]$/.test(key)) actions.tile?.(Number(key) - 1);
   }
   if (!driving) {
     window.addEventListener('keydown', handleCommand);

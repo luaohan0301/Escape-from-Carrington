@@ -1,7 +1,8 @@
 import { FAN_ZONES } from './base-map.js';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES } from './game-config.js';
-import { SEASONS } from './red-devils.js';
-import { fictionalStandings } from './standings.js';
+import { createSeasonSource } from './data-sources.js';
+import { DEFAULT_FACTION, FACTIONS } from './faction-controller.js';
+import { FAN_MODE } from './fan-mode-config.js';
 
 const FORM_LABEL = { W: '胜', D: '平', L: '负' };
 
@@ -9,7 +10,7 @@ function seasonSummary(preset, united) {
   return `曼联第 ${united.rank} 名 · 不满 ${preset.mood}/100 · ${preset.durationSeconds} 秒步行 / ${preset.driveSeconds} 秒驾驶 · ${preset.fansPerZone * FAN_ZONES.length} 名球迷`;
 }
 
-export function createSeasonMenu(document, standings = fictionalStandings) {
+export function createSeasonMenu(document, seasons = createSeasonSource()) {
   const menu = document.querySelector('#season-menu');
   const scenarioGroup = document.querySelector('#scenarios');
   const preview = document.querySelector('#season-headline');
@@ -23,16 +24,28 @@ export function createSeasonMenu(document, standings = fictionalStandings) {
   const brief = document.querySelector('#brief');
 
   let selected = DEFAULT_DIFFICULTY;
+  let faction = DEFAULT_FACTION;
   let newsIndex = 0;
   let tickerTimer;
   let tickerPaused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const tables = new Map();
   const buttons = new Map();
+  const factionButtons = new Map();
+  for (const [id, option] of Object.entries(FACTIONS)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = option.label;
+    button.addEventListener('click', () => {
+      faction = id;
+      render(selected);
+    });
+    factionButtons.set(id, button);
+    document.querySelector('#factions').append(button);
+  }
 
-  for (const [key, story] of Object.entries(SEASONS)) {
-    const table = standings.getTable(key);
+  for (const { key, story, table } of seasons.entries()) {
     const united = table.rows.find(row => row.club === 'MUN');
-    tables.set(key, { table, summary: seasonSummary(DIFFICULTIES[key], united) });
+    tables.set(key, { table, story, united });
     const button = document.createElement('button');
     button.type = 'button';
     const title = document.createElement('strong');
@@ -48,9 +61,13 @@ export function createSeasonMenu(document, standings = fictionalStandings) {
   function render(key) {
     selected = key;
     for (const [id, button] of buttons) button.setAttribute('aria-pressed', String(id === key));
-    const { table, summary } = tables.get(key);
-    preview.textContent = SEASONS[key].headline;
-    metrics.textContent = summary;
+    for (const [id, button] of factionButtons) button.setAttribute('aria-pressed', String(id === faction));
+    const { table, united, story } = tables.get(key);
+    preview.textContent = faction === 'fan' ? FACTIONS.fan.summary : story.headline;
+    const rules = FAN_MODE[key];
+    metrics.textContent = faction === 'fan'
+      ? `曼联第 ${united.rank} 名 · ${rules.seconds} 秒 · 目标 ${rules.goal} 分 · ${rules.tiles} 片标语`
+      : seasonSummary(DIFFICULTIES[key], united);
     tableNote.textContent = `第 ${table.round} 轮 · ${table.source === 'fictional' ? '虚构剧情数据，非实时战绩' : '足球数据服务'}`;
     renderTable(document, tableBody, table.rows);
     scroller.scrollTop = 0;
@@ -59,7 +76,7 @@ export function createSeasonMenu(document, standings = fictionalStandings) {
   }
 
   function renderTicker() {
-    const story = SEASONS[selected];
+    const { story } = tables.get(selected);
     const headlines = [story.headline, ...story.news];
     const line = document.createElement('span');
     line.textContent = headlines[newsIndex];
@@ -88,10 +105,13 @@ export function createSeasonMenu(document, standings = fictionalStandings) {
     scroller.scrollTop += row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 45;
   });
   kickoff.addEventListener('click', () => {
-    const story = SEASONS[selected];
+    const { story, united } = tables.get(selected);
     document.querySelector('#brief-title').textContent = story.headline;
-    document.querySelector('#brief-metrics').textContent = story.title + ' · ' + tables.get(selected).summary;
-    document.querySelector('#brief-detail').textContent = story.brief;
+    document.querySelector('#brief-metrics').textContent = story.title + ' · ' + FACTIONS[faction].label + ' · 曼联第 ' + united.rank + ' 名';
+    document.querySelector('#brief-detail').textContent = faction === 'fan'
+      ? '完成节奏看台、标语工坊和积分旗区三项活动。区域完成后持续计分。按 F 或点「鼓舞」可暂时提高计分速度，并拓宽节奏判定窗口。'
+      : story.brief;
+    document.querySelector('#enter-game').textContent = FACTIONS[faction].start;
     brief.showModal();
   });
   document.querySelector('#brief-back').addEventListener('click', () => brief.close());
@@ -104,13 +124,14 @@ export function createSeasonMenu(document, standings = fictionalStandings) {
         menu.hidden = true;
         brief.close();
         syncTicker();
-        onPlay(selected);
+        onPlay(selected, faction);
       });
     },
     ready() {
       kickoff.disabled = false;
     },
-    show(key) {
+    show(key, selectedFaction) {
+      faction = selectedFaction;
       menu.hidden = false;
       render(key);
       syncTicker();

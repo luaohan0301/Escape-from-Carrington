@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS, createEscapeSave } from './escape-save.js';
+import { ACHIEVEMENTS, createEscapeSave, createFanSave } from './escape-save.js';
 
 function browserStorage() {
   try {
@@ -16,8 +16,18 @@ const dimensions = [
     ? `${Math.round(challengeWins / challengeAttempts * 100)}%（${challengeWins}/${challengeAttempts}）` : '未挑战'],
 ];
 
+const fanDimensions = [
+  ['rhythm', '节奏命中', 30, result => `${result.rhythmBest}/${result.rhythmGoal}`],
+  ['puzzle', '标语拼图', 25, result => result.bannerSolved ? `完成 · 错 ${result.puzzleMistakes} 次` : '尚未完成'],
+  ['territory', '区域积分', 30, result => `${result.zones}/3 区 · ${result.points}/${result.goal} 分`],
+  ['pace', '完成速度', 15, result => `${result.elapsedSeconds.toFixed(1)} 秒 · AI ${Math.floor(result.aiProgress * 100)}%`],
+];
+
 export function createRecordUI(document) {
-  const save = createEscapeSave(browserStorage());
+  const storage = browserStorage();
+  const save = createEscapeSave(storage);
+  const fanSave = createFanSave(storage);
+  const fanRecord = document.querySelector('#fan-record');
   const overview = document.querySelector('#profile-overview');
   const achievements = document.querySelector('#achievements');
   const resultGrade = document.querySelector('#result-grade');
@@ -27,7 +37,9 @@ export function createRecordUI(document) {
 
   function renderProfile() {
     const { highScore, bestGrade, clears, achievements: unlocked } = save.profile;
-    overview.textContent = `最高 ${highScore} 分 · 最佳 ${bestGrade ?? '—'} · 通关 ${clears} 次 · 成就 ${unlocked.length}/4`;
+    overview.textContent = `球员最高 ${highScore} 分 · 最佳 ${bestGrade ?? '—'} · 通关 ${clears} 次 · 成就 ${unlocked.length}/4`;
+    const fan = fanSave.profile;
+    fanRecord.textContent = `球迷最高 ${fan.highScore} 分 · 最佳 ${fan.bestGrade ?? '—'} · 获胜 ${fan.clears} 次`;
     achievements.replaceChildren(...Object.entries(ACHIEVEMENTS).map(([key, item]) => {
       const row = document.createElement('li');
       const earned = unlocked.includes(key);
@@ -44,11 +56,13 @@ export function createRecordUI(document) {
   renderProfile();
   return {
     finish(result, scenario) {
-      const unlocked = save.record(result, scenario);
+      const isFan = result.faction === 'fan';
+      const unlocked = isFan ? [] : save.record(result, scenario);
+      if (isFan) fanSave.record(result);
       renderProfile();
       resultGrade.textContent = result.grade;
       resultScore.textContent = `${result.total} / 100 分`;
-      breakdown.replaceChildren(...dimensions.flatMap(([key, label, maximum, detail]) => {
+      breakdown.replaceChildren(...(isFan ? fanDimensions : dimensions).flatMap(([key, label, maximum, detail]) => {
         const name = document.createElement('dt');
         name.textContent = label + ' · ' + detail(result);
         const score = document.createElement('dd');

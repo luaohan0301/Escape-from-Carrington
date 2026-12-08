@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#151517">
   <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAJklEQVR4nGOQlVUgCTHQUcNbR288iHoaSHbSiNRAy3ggOWnQSgMA5LGUTePZJvEAAAAASUVORK5CYII=">
-  <title>Escape from Carrington — The Great Escape</title>
+  <title>Escape from Carrington — Fans vs United</title>
 </head>
 <body>
   <main class="shell">
     <header class="masthead">
-      <p class="edition"><span></span> THE GREAT ESCAPE <b data-version></b></p>
+      <p class="edition"><span></span> FANS VS UNITED <b data-version></b></p>
       <h1>ESCAPE FROM <strong>CARRINGTON<span>.</span></strong></h1>
     </header>
 
@@ -33,6 +33,8 @@
             </div>
           </div>
           <div class="season-controls">
+            <h3 id="faction-label">选择阵营</h3>
+            <div id="factions" role="group" aria-labelledby="faction-label"></div>
             <h3 id="scenario-label">选择赛季剧情</h3>
             <div id="scenarios" role="group" aria-labelledby="scenario-label"></div>
             <div class="season-preview">
@@ -65,6 +67,7 @@
       </div>
       <details class="panel escape-record">
         <summary>生涯纪录 <span id="profile-overview"></span></summary>
+        <p id="fan-record"></p>
         <ul id="achievements"></ul>
       </details>
     </section>
@@ -101,8 +104,12 @@
           <div class="field-status">
             <p id="field-message" aria-live="polite"></p>
             <div id="challenge" hidden>
-              <div class="challenge-label"><strong id="challenge-title">时机挑战</strong> 游标进入金色区时按 E 或点「挑战」<span id="challenge-time"></span></div>
+              <div class="challenge-label"><strong id="challenge-title">时机挑战</strong> <span id="challenge-instruction">游标进入金色区时按 E 或点「挑战」</span><span id="challenge-time"></span></div>
               <div id="challenge-track" class="challenge-track" aria-hidden="true"><i></i><b></b></div>
+            </div>
+            <div id="fan-puzzle" hidden>
+              <p id="fan-puzzle-target"></p>
+              <div id="fan-tiles" role="group" aria-label="标语拼图块"></div>
             </div>
           </div>
           <div class="map-viewport">
@@ -116,6 +123,9 @@
             <span><b class="alert-key">!</b> 警觉 <b id="alerts">0</b></span>
             <span><b class="challenge-key">◆</b> 挑战</span>
             <span><b class="return-key">↩</b> 返回</span>
+          </div>
+          <div class="legend" id="fan-legend" hidden>
+            <span><i class="gold"></i> 未完成活动</span><span>✓ 绿色区域持续计分</span>
           </div>
           <div class="legend" id="drive-legend" hidden>
             <span><i class="gold"></i> 下一检查点或终点</span><span>✓ 绿色区已通过</span>
@@ -140,6 +150,7 @@
               </div>
               <div class="action-row">
                 <button type="button" id="sprint-action" data-direction="sprint">加速</button>
+                <button type="button" id="fan-skill" aria-keyshortcuts="F" hidden>鼓舞</button>
                 <button type="button" id="interact" disabled>交互</button>
               </div>
             </div>
